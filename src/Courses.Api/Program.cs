@@ -19,7 +19,8 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Apply migrations automatically at startup
+// Ensure target database exists and apply migrations automatically at startup
+PostgresDatabaseInitializer.EnsureDatabaseExists(builder.Configuration.GetConnectionString("Default"));
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<CoursesDbContext>();
