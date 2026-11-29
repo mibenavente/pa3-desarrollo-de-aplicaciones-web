@@ -18,8 +18,7 @@ obj/
 **/packages/
 !**/packages/repositories.config
 
-# EF Core
-Migrations/
+# EF Core (keep Migrations tracked)
 
 # Logs
 *.log
