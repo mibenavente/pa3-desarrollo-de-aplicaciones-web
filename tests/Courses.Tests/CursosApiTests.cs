@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Courses.Api.Data;
-using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace Courses.Tests.Integration;
@@ -12,20 +11,17 @@ namespace Courses.Tests.Integration;
 [Trait("Category", "Integration")]
 public class CursosApiTests : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder()
-        .WithImage("postgres:16")
-        .Build();
-
-    private WebApplicationFactory<Program> _factory = null!;
+    private readonly PostgresTestDatabase _db = new("Courses.Api", "courses_test");
+    private WebApplicationFactory<Program>? _factory;
 
     public async Task InitializeAsync()
     {
-        await _pg.StartAsync();
+        await _db.StartAsync();
 
         _factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(b =>
             {
-                b.UseSetting("ConnectionStrings:Default", _pg.GetConnectionString());
+                b.UseSetting("ConnectionStrings:Default", _db.ConnectionString);
             });
 
         using var scope = _factory.Services.CreateScope();
@@ -35,11 +31,14 @@ public class CursosApiTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        await _factory.DisposeAsync();
-        await _pg.DisposeAsync();
+        if (_factory is not null)
+        {
+            await _factory.DisposeAsync();
+        }
+        await _db.DisposeAsync();
     }
 
-    private HttpClient CreateClient() => _factory.CreateClient();
+    private HttpClient CreateClient() => _factory!.CreateClient();
 
     // ─── Happy path ───────────────────────────────────────────────────────────
 
