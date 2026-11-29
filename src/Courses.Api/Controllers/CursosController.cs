@@ -1,25 +1,20 @@
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Courses.Api.Data;
 using Courses.Api.DTOs;
-using Courses.Api.Models;
+using Courses.Api.Services;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Courses.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json")]
-public class CursosController(CoursesDbContext db) : ControllerBase
+public class CursosController(ICursoService service) : ControllerBase
 {
     // GET /api/cursos
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<CursoDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
-        var cursos = await db.Cursos
-            .AsNoTracking()
-            .Select(c => ToDto(c))
-            .ToListAsync();
+        var cursos = await service.GetAllAsync(cancellationToken);
         return Ok(cursos);
     }
 
@@ -27,14 +22,18 @@ public class CursosController(CoursesDbContext db) : ControllerBase
     [HttpGet("{id:int}")]
     [ProducesResponseType(typeof(CursoDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetById(int id, CancellationToken cancellationToken)
     {
-        var curso = await db.Cursos.FindAsync(id);
-        if (curso is null)
-            return Problem(title: "Curso no encontrado",
-                detail: $"No existe un curso con Id {id}.",
+        var result = await service.GetByIdAsync(id, cancellationToken);
+        if (result.Status == OperationStatus.NotFound)
+        {
+            return Problem(
+                title: result.ErrorTitle,
+                detail: result.ErrorDetail,
                 statusCode: StatusCodes.Status404NotFound);
-        return Ok(ToDto(curso));
+        }
+
+        return Ok(result.Data);
     }
 
     // POST /api/cursos
@@ -42,26 +41,20 @@ public class CursosController(CoursesDbContext db) : ControllerBase
     [ProducesResponseType(typeof(CursoDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Create([FromBody] CreateCursoDto dto)
+    public async Task<IActionResult> Create([FromBody] CreateCursoDto dto, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
-        var existe = await db.Cursos.AnyAsync(c => c.Codigo == dto.Codigo);
-        if (existe)
-            return Problem(title: "Conflicto de datos",
-                detail: "Ya existe un curso con el mismo código.",
-                statusCode: StatusCodes.Status409Conflict);
-
-        var curso = new Curso
+        var result = await service.CreateAsync(dto, cancellationToken);
+        if (result.Status == OperationStatus.Conflict)
         {
-            Codigo = dto.Codigo,
-            Nombre = dto.Nombre,
-            Creditos = dto.Creditos,
-            Docente = dto.Docente
-        };
-        db.Cursos.Add(curso);
-        await db.SaveChangesAsync();
-        return CreatedAtAction(nameof(GetById), new { id = curso.Id }, ToDto(curso));
+            return Problem(
+                title: result.ErrorTitle,
+                detail: result.ErrorDetail,
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        return CreatedAtAction(nameof(GetById), new { id = result.Data!.Id }, result.Data);
     }
 
     // PUT /api/cursos/{id}
@@ -70,55 +63,40 @@ public class CursosController(CoursesDbContext db) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Update(int id, [FromBody] UpdateCursoDto dto)
+    public async Task<IActionResult> Update(int id, [FromBody] UpdateCursoDto dto, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
-        var curso = await db.Cursos.FindAsync(id);
-        if (curso is null)
-            return Problem(title: "Curso no encontrado",
-                detail: $"No existe un curso con Id {id}.",
-                statusCode: StatusCodes.Status404NotFound);
-
-        var duplicado = await db.Cursos.AnyAsync(c =>
-            c.Id != id && c.Codigo == dto.Codigo);
-        if (duplicado)
-            return Problem(title: "Conflicto de datos",
-                detail: "El código ya está en uso por otro curso.",
-                statusCode: StatusCodes.Status409Conflict);
-
-        curso.Codigo = dto.Codigo;
-        curso.Nombre = dto.Nombre;
-        curso.Creditos = dto.Creditos;
-        curso.Docente = dto.Docente;
-
-        await db.SaveChangesAsync();
-        return NoContent();
+        var result = await service.UpdateAsync(id, dto, cancellationToken);
+        return result.Status switch
+        {
+            OperationStatus.NotFound => Problem(
+                title: result.ErrorTitle,
+                detail: result.ErrorDetail,
+                statusCode: StatusCodes.Status404NotFound),
+            OperationStatus.Conflict => Problem(
+                title: result.ErrorTitle,
+                detail: result.ErrorDetail,
+                statusCode: StatusCodes.Status409Conflict),
+            _ => NoContent()
+        };
     }
 
     // DELETE /api/cursos/{id}
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Delete(int id)
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
-        var curso = await db.Cursos.FindAsync(id);
-        if (curso is null)
-            return Problem(title: "Curso no encontrado",
-                detail: $"No existe un curso con Id {id}.",
+        var result = await service.DeleteAsync(id, cancellationToken);
+        if (result.Status == OperationStatus.NotFound)
+        {
+            return Problem(
+                title: result.ErrorTitle,
+                detail: result.ErrorDetail,
                 statusCode: StatusCodes.Status404NotFound);
+        }
 
-        db.Cursos.Remove(curso);
-        await db.SaveChangesAsync();
         return NoContent();
     }
-
-    private static CursoDto ToDto(Curso c) => new()
-    {
-        Id = c.Id,
-        Codigo = c.Codigo,
-        Nombre = c.Nombre,
-        Creditos = c.Creditos,
-        Docente = c.Docente
-    };
 }

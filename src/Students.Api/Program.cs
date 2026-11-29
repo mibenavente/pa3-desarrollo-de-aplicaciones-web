@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Students.Api.Data;
+using Students.Api.Repositories;
+using Students.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,6 +9,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<StudentsDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 
+builder.Services.AddScoped<IEstudianteRepository, EstudianteRepository>();
+builder.Services.AddScoped<IEstudianteService, EstudianteService>();
+
+builder.Services.AddProblemDetails();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
@@ -23,10 +29,10 @@ using (var scope = app.Services.CreateScope())
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-    // Swagger UI via scalar (built-in .NET 10) or redirect
     app.UseSwaggerUI(c => c.SwaggerEndpoint("/openapi/v1.json", "Students API v1"));
 }
 
+app.UseExceptionHandler();
 app.UseAuthorization();
 app.MapControllers();
 
