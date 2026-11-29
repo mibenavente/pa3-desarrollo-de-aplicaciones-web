@@ -9,6 +9,7 @@ using Xunit;
 
 namespace Courses.Tests.Integration;
 
+[Trait("Category", "Integration")]
 public class CursosApiTests : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder()

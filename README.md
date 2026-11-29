@@ -23,47 +23,42 @@ API Gateway (puerto 5000) ← YARP Reverse Proxy
 
 ## Stack tecnológico
 
-- **Backend:** ASP.NET Core Web API (.NET 10) con controladores
+- **Backend:** ASP.NET Core Web API (.NET 10) con controladores, servicios y repositorios
 - **ORM:** Entity Framework Core + Npgsql (PostgreSQL)
 - **API Gateway:** YARP Reverse Proxy
-- **Testing:** xUnit + Testcontainers (PostgreSQL real) + Microsoft.AspNetCore.Mvc.Testing
-- **Base de datos:** PostgreSQL 16/18
+- **Testing:** xUnit + Moq (unitarias) + Testcontainers PostgreSQL + `WebApplicationFactory` (integración)
+- **Base de datos:** PostgreSQL 16/18 (`students_db` y `courses_db`)
 - **Contenedores:** Docker / Docker Compose
 
 ## Inicio rápido
 
-### 1. Levantar PostgreSQL con Docker
+### 1. Levantar PostgreSQL
+
+**Opción A — Con Docker Compose (crea `students_db` y `courses_db` automáticamente en el puerto 5432):**
 
 ```bash
 docker compose up -d
 ```
 
-Esto levanta dos instancias de PostgreSQL:
-- `students_db` en el puerto **5432**
-- `courses_db` en el puerto **5433**
+**Opción B — Con PostgreSQL 18 local en Windows:**
+Asegúrate de tener creadas las bases de datos `students_db` y `courses_db` en `localhost:5432` (usuario `postgres`, contraseña `postgres` o ajusta `appsettings.json`).
 
-> Si preferís una sola instancia con dos bases de datos, podés usar:
-> ```bash
-> docker run -d --name pg-universidad -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
-> ```
-> Y cambiar el puerto en `Courses.Api/appsettings.json` a 5432.
-
-### 2. Instalar herramienta EF Core
+### 2. Instalar herramienta EF Core (si aún no la tenés)
 
 ```bash
-dotnet tool install --global dotnet-ef
+dotnet tool install --global dotnet-ef --version 9.0.4
 ```
 
-### 3. Crear migraciones (si aún no existen)
+### 3. Aplicar migraciones (opcional, también se aplican automáticamente al iniciar)
 
 ```bash
-dotnet ef migrations add InitialCreate --project src/Students.Api
-dotnet ef migrations add InitialCreate --project src/Courses.Api
+dotnet ef database update --project src/Students.Api
+dotnet ef database update --project src/Courses.Api
 ```
 
 ### 4. Ejecutar los servicios
 
-Desde Rider: ejecutar múltiples proyectos en paralelo.
+Desde Rider: ejecutar múltiples proyectos en paralelo (`Students.Api`, `Courses.Api`, `ApiGateway`).
 
 O desde la terminal (cada uno en su propia ventana):
 
@@ -73,23 +68,27 @@ dotnet run --project src/Courses.Api
 dotnet run --project src/ApiGateway
 ```
 
-### 5. Ejecutar pruebas (requiere Docker)
+### 5. Ejecutar pruebas
 
 ```bash
+# Pruebas unitarias (con Moq, no requieren Docker)
+dotnet test --filter Category=Unit
+
+# Todas las pruebas (unitarias + integración con Testcontainers, requiere Docker)
 dotnet test
 ```
 
 ## Endpoints
 
-### Estudiantes
+### Estudiantes (`/api/estudiantes`)
 
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| GET | `/api/estudiantes` | Listar todos |
-| GET | `/api/estudiantes/{id}` | Obtener por ID |
-| POST | `/api/estudiantes` | Crear |
-| PUT | `/api/estudiantes/{id}` | Actualizar |
-| DELETE | `/api/estudiantes/{id}` | Eliminar |
+| Método | Ruta | Descripción | Respuestas |
+|--------|------|-------------|------------|
+| GET | `/api/estudiantes` | Listar todos | 200 |
+| GET | `/api/estudiantes/{id}` | Obtener por ID | 200, 404 |
+| POST | `/api/estudiantes` | Registrar | 201, 400, 409 |
+| PUT | `/api/estudiantes/{id}` | Actualizar | 204, 400, 404, 409 |
+| DELETE | `/api/estudiantes/{id}` | Eliminar | 204, 404 |
 
 **Body POST/PUT:**
 ```json
@@ -102,15 +101,15 @@ dotnet test
 }
 ```
 
-### Cursos
+### Cursos (`/api/cursos`)
 
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| GET | `/api/cursos` | Listar todos |
-| GET | `/api/cursos/{id}` | Obtener por ID |
-| POST | `/api/cursos` | Crear |
-| PUT | `/api/cursos/{id}` | Actualizar |
-| DELETE | `/api/cursos/{id}` | Eliminar |
+| Método | Ruta | Descripción | Respuestas |
+|--------|------|-------------|------------|
+| GET | `/api/cursos` | Listar todos | 200 |
+| GET | `/api/cursos/{id}` | Obtener por ID | 200, 404 |
+| POST | `/api/cursos` | Registrar | 201, 400, 409 |
+| PUT | `/api/cursos/{id}` | Actualizar | 204, 400, 404, 409 |
+| DELETE | `/api/cursos/{id}` | Eliminar | 204, 404 |
 
 **Body POST/PUT:**
 ```json
@@ -129,23 +128,36 @@ UniversidadXYZ/
 ├── src/
 │   ├── Students.Api/
 │   │   ├── Controllers/EstudiantesController.cs
-│   │   ├── Data/StudentsDbContext.cs
+│   │   ├── Data/
+│   │   │   ├── StudentsDbContext.cs
+│   │   │   └── Migrations/
 │   │   ├── DTOs/EstudianteDtos.cs
 │   │   ├── Models/Estudiante.cs
-│   │   └── Migrations/
+│   │   ├── Repositories/
+│   │   └── Services/
 │   ├── Courses.Api/
 │   │   ├── Controllers/CursosController.cs
-│   │   ├── Data/CoursesDbContext.cs
+│   │   ├── Data/
+│   │   │   ├── CoursesDbContext.cs
+│   │   │   └── Migrations/
 │   │   ├── DTOs/CursoDtos.cs
 │   │   ├── Models/Curso.cs
-│   │   └── Migrations/
+│   │   ├── Repositories/
+│   │   └── Services/
 │   └── ApiGateway/
 │       ├── Program.cs
 │       └── appsettings.json
 ├── tests/
-│   ├── Students.Tests/EstudiantesApiTests.cs
-│   └── Courses.Tests/CursosApiTests.cs
+│   ├── Students.Tests/
+│   │   ├── EstudianteServiceTests.cs   (Unitarias con Moq)
+│   │   └── EstudiantesApiTests.cs      (Integración con Testcontainers)
+│   └── Courses.Tests/
+│       ├── CursoServiceTests.cs        (Unitarias con Moq)
+│       └── CursosApiTests.cs           (Integración con Testcontainers)
+├── docker/
+│   └── init-databases.sql
 ├── docs/
+│   └── DocumentoTecnico.md
 ├── docker-compose.yml
 └── README.md
 ```
