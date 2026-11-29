@@ -41,7 +41,7 @@ docker compose up -d
 ```
 
 **Opción B — Con PostgreSQL 18 local en Windows:**
-Asegúrate de tener creadas las bases de datos `students_db` y `courses_db` en `localhost:5432` (usuario `postgres`, contraseña `postgres` o ajusta `appsettings.json`).
+Configura tu contraseña real en `src/Students.Api/appsettings.Development.json` y `src/Courses.Api/appsettings.Development.json` (ambos están ignorados por Git). Las bases de datos `students_db` y `courses_db` y sus tablas se crean automáticamente al iniciar cada servicio.
 
 ### 2. Instalar herramienta EF Core (si aún no la tenés)
 
@@ -71,10 +71,11 @@ dotnet run --project src/ApiGateway
 ### 5. Ejecutar pruebas
 
 ```bash
-# Pruebas unitarias (con Moq, no requieren Docker)
+# Pruebas unitarias (con Moq, no requieren PostgreSQL ni Docker)
 dotnet test --filter Category=Unit
 
-# Todas las pruebas (unitarias + integración con Testcontainers, requiere Docker)
+# Todas las pruebas (unitarias + integración)
+# Usa Testcontainers si Docker está activo; si no, crea bases temporales en tu PostgreSQL 18 local
 dotnet test
 ```
 
