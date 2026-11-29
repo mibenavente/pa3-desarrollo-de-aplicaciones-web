@@ -1,12 +1,37 @@
-# VS Code
+# IDE
 .vscode/
-
-# JetBrains
 .idea/
-
-# Sublime Text
 *.sublime-project
 *.sublime-workspace
 
+# Build output
 bin/
 obj/
+
+# .NET
+*.user
+*.suo
+.vs/
+
+# NuGet
+*.nupkg
+**/packages/
+!**/packages/repositories.config
+
+# EF Core
+Migrations/
+
+# Logs
+*.log
+logs/
+
+# Docker
+.dockerignore
+
+# Env secrets
+appsettings.Development.json
+*.env
+
+# OS
+.DS_Store
+Thumbs.db
