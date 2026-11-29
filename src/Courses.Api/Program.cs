@@ -9,10 +9,7 @@ builder.Services.AddDbContext<CoursesDbContext>(options =>
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(c =>
-{
-    c.SwaggerDoc("v1", new() { Title = "Courses API", Version = "v1" });
-});
+builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
@@ -25,8 +22,8 @@ using (var scope = app.Services.CreateScope())
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.MapOpenApi();
+    app.UseSwaggerUI(c => c.SwaggerEndpoint("/openapi/v1.json", "Courses API v1"));
 }
 
 app.UseAuthorization();

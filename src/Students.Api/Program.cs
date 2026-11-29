@@ -9,10 +9,7 @@ builder.Services.AddDbContext<StudentsDbContext>(options =>
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(c =>
-{
-    c.SwaggerDoc("v1", new() { Title = "Students API", Version = "v1" });
-});
+builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
@@ -25,8 +22,9 @@ using (var scope = app.Services.CreateScope())
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.MapOpenApi();
+    // Swagger UI via scalar (built-in .NET 10) or redirect
+    app.UseSwaggerUI(c => c.SwaggerEndpoint("/openapi/v1.json", "Students API v1"));
 }
 
 app.UseAuthorization();
